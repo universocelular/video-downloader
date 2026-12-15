@@ -18,6 +18,7 @@ import androidx.core.content.FileProvider
 import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.core.RuntimeManager
 import com.deniscerri.ytdl.core.models.YTDLRequest
+import com.deniscerri.ytdl.util.extractors.ytdlp.addBundledPlugins
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -89,6 +90,7 @@ class WhatsAppSplitter(private val context: Context) {
             .addOption("--no-mtime")
             .addOption("-P", dir.absolutePath)
             .addOption("-o", "%(title).80B.%(ext)s")
+            .addBundledPlugins(context)
         RuntimeManager.runKillable { processId ->
             RuntimeManager.execute(request, processId) { progress, _, _ -> onProgress(progress) }
         }

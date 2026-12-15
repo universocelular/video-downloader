@@ -51,7 +51,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
 import java.util.Locale
 import kotlin.collections.addAll
 import kotlin.random.Random
@@ -77,7 +76,6 @@ class DownloadWorker(
 
 
 
-    @OptIn(ExperimentalStdlibApi::class)
     @SuppressLint("RestrictedApi")
     override suspend fun runWork(): Result {
         val workManager = WorkManager.Companion.getInstance(context)
@@ -493,12 +491,9 @@ class DownloadWorker(
                             }
                             if (this@DownloadWorker.isStopped) return@onFailure
                             if (it is RuntimeManager.CanceledException) return@onFailure
-                            if (it.message?.contains("JSONDecodeError") == true) {
-                                val cachePath = FileUtil.getInfoJsonPath(context)
-                                val infoJsonName = MessageDigest.getInstance("MD5")
-                                    .digest(downloadItem.url.toByteArray()).toHexString()
-                                FileUtil.deleteFile("${cachePath}/${infoJsonName}.info.json")
-                            }
+                            // The cached info JSON may hold links the site refused or that expired, or be damaged:
+                            // drop it so «Reintentar» reads the video again instead of reusing it
+                            ytdlpUtil.deleteInfoJsons(downloadItem.url)
 
                             if (logDownloads) {
                                 logRepo.update(it.message ?: "", logItem.id)

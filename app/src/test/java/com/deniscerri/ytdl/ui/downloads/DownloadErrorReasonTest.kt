@@ -14,6 +14,15 @@ class DownloadErrorReasonTest {
     }
 
     @Test
+    fun theNewVisitorRetryLineIsNoSignInFailure() {
+        // youtubevisitor.py prints this while it retries; a log cut short after it must not ask to sign in
+        assertReason(
+            DownloadErrorReason.Unknown,
+            "[youtube+newvisitor] abc: YouTube flagged this visitor as a possible bot; trying again as a new visitor (2/8)",
+        )
+    }
+
+    @Test
     fun onlyTheLastErrorCounts() {
         val log = """
             [youtube] Extracting URL: https://www.youtube.com/watch?v=abc

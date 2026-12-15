@@ -101,8 +101,9 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             addOption("--proxy", proxy)
         }
         addOption("-P", FileUtil.getCachePath(context) + "/tmp")
-        // The bundled plugins include extractors, such as Threads, that reading a link needs as much as downloading it
-        addOption("--plugin-dirs", FileUtil.getBundledYTDLPPluginsPath(context))
+        // The bundled plugins include extractors, such as Threads, that reading a link needs as much as downloading it,
+        // and the format list shown to choose from must match what the download will pick from
+        addBundledPlugins(context)
 
         if (sharedPreferences.getBoolean("no_check_certificates", false)) {
             addOption("--no-check-certificates")
@@ -725,19 +726,19 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         return RuntimeManager.getInstance().execute(req).out.trim()
     }
 
-    @OptIn(ExperimentalStdlibApi::class)
+    /** How the names of the info JSONs cached for [url] start; each name then adds the time it was written */
+    private fun infoJsonPrefix(url: String): String {
+        val id = if (url.isYoutubeURL()) url.getIDFromYoutubeURL() ?: url else url
+        return hash(id)
+    }
+
     private fun YTDLRequest.addWriteInfoJson(url: String) {
         if (url.isYoutubeURL() && url.contains("playlist?list=")) return
 
         val cachePath = FileUtil.getInfoJsonPath(context)
         File(cachePath).mkdirs()
 
-        var id = url
-        if (url.isYoutubeURL()) {
-            id = url.getIDFromYoutubeURL() ?: url
-        }
-
-        val infoJsonName = hash(id)
+        val infoJsonName = infoJsonPrefix(url)
         //yt-dlp doesnt overwrite info json, so delete manually
         File("${cachePath}/${infoJsonName}video.info.json").delete()
         this.addOption("--no-clean-info-json")
@@ -747,27 +748,29 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     fun hash(text: String): String {
         val crc = CRC32()
         crc.update(text.toByteArray())
-        return crc.value.toString(16) // 8 hex chars max
+        // Always 8 characters: the cached names put the time right after it, and a shorter hash
+        // could then be the start of another video's name
+        return crc.value.toString(16).padStart(8, '0')
     }
 
-    @OptIn(ExperimentalStdlibApi::class)
     private fun getInfoJsonFile(url: String): File? {
-        val cachePath = FileUtil.getInfoJsonPath(context)
+        val infoJsonName = infoJsonPrefix(url)
+        return File(FileUtil.getInfoJsonPath(context))
+            .walkBottomUp()
+            .sortedByDescending { it.lastModified() }
+            .filter { it.name.startsWith(infoJsonName) }
+            .firstOrNull()
+    }
 
-        var id = url
-        if (url.isYoutubeURL()) {
-            id = url.getIDFromYoutubeURL() ?: url
-        }
-
-        val infoJsonName = hash(id)
-        val infoJsonFile : File? =
-            File(cachePath)
-                .walkBottomUp()
-                .sortedByDescending { it.lastModified() }
-                .filter { it.name.startsWith(infoJsonName) }
-                .firstOrNull()
-
-        return infoJsonFile
+    /**
+     * Removes the info JSONs cached for [url], so its next download reads the video again.
+     * A failed download leaves one behind, and it may hold links the site refused or that already expired.
+     */
+    fun deleteInfoJsons(url: String) {
+        val infoJsonName = infoJsonPrefix(url)
+        File(FileUtil.getInfoJsonPath(context))
+            .listFiles { file -> file.name.startsWith(infoJsonName) }
+            ?.forEach { it.delete() }
     }
 
     fun getFilenameTemplatePreview(item: DownloadItem, filenameTemplate: String): String {
@@ -943,6 +946,15 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         }
     }
 
+    /**
+     * A format's language as a quoted yt-dlp format filter value, such as the 'es-US' in ba[language^='es-US'],
+     * or null when it has none. Quoted, names such as "English (US)" or "Español" stay valid; a language holding
+     * a quote, a backslash or a control character is left out, since it could not be written safely
+     */
+    private fun formatFilterLanguage(lang: String?): String? =
+        lang?.takeIf { it.isNotBlank() && it != "None" && it.none { c -> c == '\'' || c == '\\' || c.isISOControl() } }
+            ?.let { "'$it'" }
+
     @SuppressLint("RestrictedApi")
     fun buildYTDLRequest(downloadItem: DownloadItem) : YTDLRequest {
         var useItemURL = sharedPreferences.getBoolean("use_itemurl_instead_playlisturl", false)
@@ -978,7 +990,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         }
 
         request.addOption("--newline")
-        request.addOption("--plugin-dirs", FileUtil.getBundledYTDLPPluginsPath(context))
+        bundledPluginOptions(context).forEach { (option, argument) -> request.addOption(option, argument) }
 
         val metadataCommands = StringJoiner(" ")
 
@@ -1229,8 +1241,11 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
                 if (audioQualityId.isNotBlank()) {
                     if (audioQualityId.matches(".*-[0-9]+.*".toRegex())) {
-                        audioQualityId = if(!downloadItem.format.lang.isNullOrBlank() && downloadItem.format.lang != "None"){
-                            "ba[format_id~='^(${audioQualityId.split("-")[0]})'][language^=${downloadItem.format.lang}]/ba/b"
+                        val language = formatFilterLanguage(downloadItem.format.lang)
+                        // The same language under any itag comes before any audio: the stored itag family
+                        // can be gone when the video is read again
+                        audioQualityId = if (language != null) {
+                            "ba[format_id~='^(${audioQualityId.split("-")[0]})'][language^=$language]/ba[language^=$language]/ba/b"
                         }else{
                             "$audioQualityId/${audioQualityId.split("-")[0]}"
                         }
@@ -1458,8 +1473,9 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                     val format = downloadItem.allFormats.find { it.format_id == f }
                     format?.run {
                         if (this.format_id.matches(".*-[0-9]+".toRegex())) {
-                            if (!this.lang.isNullOrBlank() && this.lang != "None") {
-                                "ba[format_id~='^(${this.format_id.split("-")[0]})'][language^=${this.lang}]"
+                            val language = formatFilterLanguage(this.lang)
+                            if (language != null) {
+                                "ba[format_id~='^(${this.format_id.split("-")[0]})'][language^=$language]"
                             } else {
                                 altAudioF = this.format_id.split("-")[0]
                                 this.format_id
@@ -1469,6 +1485,12 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                         }
                     } ?: if (f == "wa") "" else f
                 }.ifBlank { "ba" }
+                // The stored audio by language alone: a pick with a language is tied to its itag family,
+                // which can be gone when the video is read again
+                val audioByLanguage = downloadItem.videoPreferences.audioFormatIDs
+                    .map { id -> formatFilterLanguage(downloadItem.allFormats.find { it.format_id == id }?.lang) }
+                    .takeIf { languages -> languages.isNotEmpty() && languages.all { it != null } }
+                    ?.distinct()?.joinToString("+") { "ba[language^=$it]" } ?: ""
                 val preferredAudioLanguage = sharedPreferences.getString("audio_language", "")!!
                 val preferDRCAudio = sharedPreferences.getBoolean("prefer_drc_audio", false)
                 val usingWorstAudio = downloadItem.videoPreferences.audioFormatIDs.any { it == "wa" }
@@ -1499,25 +1521,46 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 val usingGenericFormat = defaultFormats.contains(videoF) || downloadItem.allFormats.isEmpty() || downloadItem.allFormats == formatUtil.getGenericVideoFormats(context.resources)
                 var hasGenericResulutionFormat = ""
                 if (!usingGenericFormat){
+                    // A stored format can be gone when the video is read again (the youtubecutoff plugin drops
+                    // the YouTube links that stop after a minute). Then take the closest video still offered:
+                    // the same height and codec family, then the same height, then no taller. A 720p H.264 pick
+                    // must not turn into a far bigger 1080p VP9 file that WhatsApp may not take, nor into a tiny
+                    // one when the smallest size is preferred. Video-only formats, so that a muxed format's own
+                    // audio cannot replace the audio chosen
+                    val storedVideo = downloadItem.allFormats.find { it.format_id == videoF }
+                    val storedCodec = storedVideo?.vcodec?.substringBefore('.')
+                        ?.takeIf { it != "none" && it.matches(Regex("[A-Za-z0-9]+")) }
+                    val similarVideos = storedVideo?.height?.takeIf { it > 0 }?.let { height ->
+                        listOfNotNull(
+                            storedCodec?.let { "bv[height=$height][vcodec^=$it]" },
+                            "bv[height=$height]",
+                            "bv[height<=$height]",
+                        )
+                    }.orEmpty()
                     // with audio removed
                     if (audioF.isBlank()){
-                        f.append("$videoF/bv/b")
+                        f.append("$videoF/")
+                        similarVideos.forEach { f.append("$it/") }
+                        f.append("bv/b")
                     }else{
                         //with audio
-                        f.append("$videoF+$audioF/")
-                        if (altAudioF.isNotBlank()){
-                            f.append("$videoF+$altAudioF/")
-                        }
-                        if (!f.contains("$videoF+ba")) {
-                            if (preferredAudioLanguage.isNotEmpty()) {
-                                f.append("$videoF+ba[language^=$preferredAudioLanguage]/")
-                            }else if (preferDRCAudio) {
-                                f.append("$videoF+ba[format_id$=-drc]/")
-                            }else {
-                                f.append("$videoF+ba/")
-                            }
-                        }
-                        f.append("$videoF/b")
+                        // The audio to try, closest first: the stored pick, its plain itag, the same language under any
+                        // itag, the preferred language or DRC copy, then any audio ("ba" alone means none was stored).
+                        // Any audio comes before the video alone, which would download without sound
+                        val audioChoices = (listOf(audioF, altAudioF, audioByLanguage).filter { it.isNotBlank() && it != "ba" } +
+                            listOfNotNull(
+                                when {
+                                    preferredAudioLanguage.isNotEmpty() -> "ba[language^=$preferredAudioLanguage]"
+                                    preferDRCAudio -> "ba[format_id$=-drc]"
+                                    else -> null
+                                },
+                                "ba",
+                            )).distinct()
+                        audioChoices.forEach { f.append("$videoF+$it/") }
+                        f.append("$videoF/")
+                        // Then the closest video with the same audio, and last the best of any kind
+                        (similarVideos + "bv*").forEach { video -> audioChoices.forEach { f.append("$video+$it/") } }
+                        f.append("b")
 
 
                         if (audioF.count("+") > 0){
