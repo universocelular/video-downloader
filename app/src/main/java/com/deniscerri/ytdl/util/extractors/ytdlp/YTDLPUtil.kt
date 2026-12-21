@@ -885,8 +885,12 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         if (playerClients.isNotEmpty()){
             extractorArgs.add("player_client=${playerClients.joinToString(",")}")
         }else{
-            //TODO DISCUSS
-            //extractorArgs.add("player_client=default,-web,-web-safari,-android,-ios,-tv")
+            // Since December 2026 YouTube answers most signed-out requests from some connections with
+            // "Sign in to confirm you're not a bot" for every default client, while the embedded player
+            // (web_embedded) still gets the formats. As an extra client it only adds formats, so videos the
+            // default clients read keep their usual pick. A player_client set in the other extractor args
+            // comes later and replaces this one.
+            extractorArgs.add("player_client=default,web_embedded")
         }
 
         if (poTokens.isNotEmpty() && sharedPreferences.getBoolean("use_cookies", false)) {
