@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.view.ViewCompat
@@ -27,34 +26,20 @@ class TransparentActivity : BaseActivity() {
             v.setPadding(0, 0, 0, 0)
             insets
         }
-        if (Settings.canDrawOverlays(this)){
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        window.run {
+            setBackgroundDrawable(ColorDrawable(0))
+            setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT
             )
-
-            val params = window.attributes
-            params.alpha = 0f
-            window.attributes = params
-            setContentView(R.layout.activity_share)
-
-        }else{
-            window.run {
-                setBackgroundDrawable(ColorDrawable(0))
-                setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                } else {
-                    setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT)
-                }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            } else {
+                setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT)
             }
-
-            setContentView(R.layout.activity_share)
         }
+
+        setContentView(R.layout.activity_share)
 
         when(intent.getStringExtra("action")){
             "NEW_TEMPLATE" -> newTemplate()

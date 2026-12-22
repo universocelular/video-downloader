@@ -113,6 +113,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
 
     private var extraCommandsForAudio: List<CommandTemplate> = listOf()
     private var extraCommandsForVideo: List<CommandTemplate> = listOf()
+    /** Done when the user's templates are read; items created before that miss them */
+    val extraCommandsLoaded: Job
 
     private val dao: DownloadDao
     private val historyRepository: HistoryRepository
@@ -157,7 +159,7 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         scheduledDownloads = repository.scheduledDownloads.flow
         cancelledDownloads = repository.cancelledDownloads.flow
         erroredDownloads = repository.erroredDownloads.flow
-        viewModelScope.launch(Dispatchers.IO){
+        extraCommandsLoaded = viewModelScope.launch(Dispatchers.IO){
             if (sharedPreferences.getBoolean("use_extra_commands", false)){
                 extraCommandsForAudio = commandTemplateDao.getAllTemplatesAsExtraCommandsForAudio()
                 extraCommandsForVideo = commandTemplateDao.getAllTemplatesAsExtraCommandsForVideo()

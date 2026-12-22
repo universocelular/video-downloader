@@ -46,6 +46,10 @@ class ShareUiState(val url: String, val hideThumbnail: Boolean) {
     /** The video, once the link is read; until then the sheet shows "Analizando el enlace…" */
     var result by mutableStateOf<ResultItem?>(null)
     var failed by mutableStateOf(false)
+    /** The link failed but may be a photo with music, which the app can record */
+    var offerMusic by mutableStateOf(false)
+    /** The app may come back by itself from Instagram when the song is recorded */
+    var canReturn by mutableStateOf(true)
     /** Off while the full sheet ("Más opciones") is on screen */
     var visible by mutableStateOf(true)
 }
@@ -53,6 +57,8 @@ class ShareUiState(val url: String, val hideThumbnail: Boolean) {
 class ShareActions(
     val onDownload: () -> Unit,
     val onSplit: () -> Unit,
+    val onRecordMusic: () -> Unit,
+    val onAllowReturn: () -> Unit,
     val onMore: () -> Unit,
     val onDismiss: () -> Unit,
 )
@@ -81,7 +87,13 @@ fun ShareSheet(state: ShareUiState, actions: ShareActions) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     val title = result?.title?.takeIf { it.isNotBlank() }
-                        ?: stringResource(if (state.failed) R.string.vd_home_failed_title else R.string.vd_home_analyzing)
+                        ?: stringResource(
+                            when {
+                                state.offerMusic -> R.string.vd_music_offer_title
+                                state.failed -> R.string.vd_home_failed_title
+                                else -> R.string.vd_home_analyzing
+                            }
+                        )
                     Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOfNotNull(hostOf(state.url), result?.duration?.takeIf { it.isNotBlank() }).joinToString(" · "),
@@ -93,9 +105,17 @@ fun ShareSheet(state: ShareUiState, actions: ShareActions) {
                 }
             }
             if (result == null && !state.failed) GlassProgress(null)
-            // a link that could not be read is still downloaded as it is, with the user's preferences
-            BigButton(R.drawable.baseline_download_24, stringResource(R.string.vd_tool_download_title), filled = true, enabled = result != null || state.failed, onClick = actions.onDownload)
-            BigButton(R.drawable.ic_cut, stringResource(R.string.vd_tool_split_title), filled = false, onClick = actions.onSplit)
+            if (state.offerMusic) {
+                Text(stringResource(R.string.vd_music_offer_text), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                BigButton(R.drawable.baseline_download_24, stringResource(R.string.vd_music_download), filled = true, onClick = actions.onRecordMusic)
+                if (!state.canReturn) {
+                    BigButton(R.drawable.vd_pref_layers, stringResource(R.string.vd_music_allow_return), filled = false, onClick = actions.onAllowReturn)
+                }
+            } else {
+                // a link that could not be read is still downloaded as it is, with the user's preferences
+                BigButton(R.drawable.baseline_download_24, stringResource(R.string.vd_tool_download_title), filled = true, enabled = result != null || state.failed, onClick = actions.onDownload)
+                BigButton(R.drawable.ic_cut, stringResource(R.string.vd_tool_split_title), filled = false, onClick = actions.onSplit)
+            }
             TextButton(onClick = actions.onMore, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(R.string.vd_sheet_more), style = MaterialTheme.typography.titleMedium, color = LocalGlass.current.accentText)
             }

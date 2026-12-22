@@ -490,4 +490,20 @@ Tu contraseña queda en el sitio: la app solo guarda la sesión.</string>
     <string name="vd_update_title">✨ Hay una versión nueva: %1$s</string>
     <string name="vd_update_install_hint">Al terminar de bajar, Android te pregunta si quieres actualizar: toca «Actualizar».</string>
     <string name="vd_update_later">Más tarde</string>
+
+    <!-- Instagram photo posts with music -->
+    <string name="vd_music_offer_title">¿Es una foto con música?</string>
+    <string name="vd_music_offer_text">Esta publicación es una foto, no un video. Si tiene música, la app arma el video: abre la publicación en Instagram, graba la canción y la une con la foto.\n\n1. Android te pide permiso: toca «Compartir pantalla». Solo se graba el sonido de Instagram.\n2. Si no suena, toca el parlante de la foto.\n3. Cuando empiece la canción, no toques nada por 30 segundos.</string>
+    <string name="vd_music_record">Grabar la música</string>
+    <string name="vd_music_tap_speaker">Toca el parlante de la foto para que suene la canción</string>
+    <string name="vd_music_recording">Grabando la canción… no salgas de la publicación</string>
+    <string name="vd_music_waiting">Toca el parlante de la foto para que suene la canción</string>
+    <string name="vd_music_stop">Detener</string>
+    <string name="vd_music_done">Canción grabada. El video va a quedar en Archivos.</string>
+    <string name="vd_music_no_sound">No se escuchó música en esta publicación. Si tiene, toca el parlante de la foto.</string>
+    <string name="vd_music_no_permission">Sin ese permiso no se puede grabar la música</string>
+    <string name="vd_music_allow_return">Salir solo de Instagram al terminar</string>
+    <string name="vd_music_download">Descargar video</string>
+    <string name="vd_music_do_not_touch">Grabando: no toques nada por 30 segundos</string>
+    <string name="vd_music_failed">No se pudo grabar la música</string>
 </resources>

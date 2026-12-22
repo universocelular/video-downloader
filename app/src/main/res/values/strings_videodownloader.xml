@@ -412,4 +412,20 @@ Your password stays on the site: the app only keeps the session.</string>
     <string name="vd_update_title">✨ A new version is out: %1$s</string>
     <string name="vd_update_install_hint">When the download ends, Android asks whether to update: tap “Update”.</string>
     <string name="vd_update_later">Later</string>
+
+    <!-- Instagram photo posts with music -->
+    <string name="vd_music_offer_title">Is it a photo with music?</string>
+    <string name="vd_music_offer_text">This post is a photo, not a video. If it has music, the app makes the video: it opens the post in Instagram, records the song and joins it with the photo.\n\n1. Android asks for permission: tap “Share screen”. Only Instagram’s sound is recorded.\n2. If there is no sound, tap the speaker on the photo.\n3. When the song starts, don’t touch anything for 30 seconds.</string>
+    <string name="vd_music_record">Record the music</string>
+    <string name="vd_music_tap_speaker">Tap the speaker on the photo so the song plays</string>
+    <string name="vd_music_recording">Recording the song… don’t leave the post</string>
+    <string name="vd_music_waiting">Tap the speaker on the photo so the song plays</string>
+    <string name="vd_music_stop">Stop</string>
+    <string name="vd_music_done">Song recorded. The video will be in Files.</string>
+    <string name="vd_music_no_sound">No music was heard in this post. If it has any, tap the speaker on the photo.</string>
+    <string name="vd_music_no_permission">Without that permission the music can’t be recorded</string>
+    <string name="vd_music_allow_return">Leave Instagram by itself when done</string>
+    <string name="vd_music_download">Download video</string>
+    <string name="vd_music_do_not_touch">Recording: don’t touch anything for 30 seconds</string>
+    <string name="vd_music_failed">The music could not be recorded</string>
 </resources>

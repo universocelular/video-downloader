@@ -151,6 +151,8 @@ class PhotoMusicVideoPP(FFmpegPostProcessor):
         each = duration / len(images)
         # Every photo is fitted into the first photo's shape, 1080 pixels wide (even sizes, as H.264 needs).
         first = spec['images'][0]
+        if not (first.get('width') and first.get('height')):
+            first = self.get_metadata_object(images[0])['streams'][0]
         width = 1080
         height = 2 * round(width * (first.get('height') or 1350) / (first.get('width') or width) / 2)
         height = min(max(height, 2 * round(width * 9 / 16 / 2)), 1920)

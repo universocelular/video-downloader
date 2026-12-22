@@ -1190,7 +1190,9 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
             if (canUseWriteInfoJson && downloadItem.playlistURL.isNullOrBlank()) {
                 val infoJsonURL = downloadItem.url
-                val infoJsonFile = getInfoJsonFile(infoJsonURL)
+                // photos with music are joined by a step the extractor adds, so they must be read again every time:
+                // from the saved reading only the sound would be downloaded, and of an earlier recording
+                val infoJsonFile = getInfoJsonFile(infoJsonURL)?.takeUnless { it.readText().contains("\"photo-music\"") }
                 //ignore info file if its older than 5 hours. puny measure to prevent expired formats in some cases
                 if (infoJsonFile != null && System.currentTimeMillis() - infoJsonFile.lastModified() <= (1000 * 60 * 60 * 5)) {
                     request.addOption("--load-info-json", infoJsonFile.absolutePath)

@@ -6,14 +6,12 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -40,6 +38,8 @@ import com.deniscerri.ytdl.database.viewmodel.DownloadCardViewModel
 import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
 import com.deniscerri.ytdl.database.viewmodel.HistoryViewModel
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
+import com.deniscerri.ytdl.postmusic.PostMusic
+import com.deniscerri.ytdl.postmusic.PostMusicActivity
 import com.deniscerri.ytdl.ui.BaseActivity
 import com.deniscerri.ytdl.ui.home.SimpleDownloadHost
 import com.deniscerri.ytdl.util.Extensions.extractURL
@@ -67,9 +67,6 @@ class ShareActivity : BaseActivity(), SimpleDownloadHost {
     private lateinit var navController: NavController
     private var quickDownload by Delegates.notNull<Boolean>()
 
-    private lateinit var wm: WindowManager
-    private lateinit var myView: View
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,49 +77,20 @@ class ShareActivity : BaseActivity(), SimpleDownloadHost {
             insets
         }
 
-        if (Settings.canDrawOverlays(this)){
-            val params = WindowManager.LayoutParams(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                } else {
-                    WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
-                },
-                PixelFormat.TRANSLUCENT
+        window.run {
+            setBackgroundDrawable(ColorDrawable(0))
+            setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT
             )
-            wm = getSystemService(WINDOW_SERVICE) as WindowManager
-
-            val inflater = getSystemService(LAYOUT_INFLATER_SERVICE) as LayoutInflater
-            myView = inflater.inflate(R.layout.activity_share, null)
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            wm.addView(myView, params)
-
-            // window.addFlags(
-            //     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            //             or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-            //             or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            // )
-            //
-            // val params = window.attributes
-            // params.alpha = 0f
-            // window.attributes = params
-            setContentView(R.layout.activity_share)
-
-        }else{
-            window.run {
-                setBackgroundDrawable(ColorDrawable(0))
-                setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                } else {
-                    setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT)
-                }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            } else {
+                setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT)
             }
-
-            setContentView(R.layout.activity_share)
         }
+
+        setContentView(R.layout.activity_share)
 
         context = baseContext
         resultViewModel = ViewModelProvider(this)[ResultViewModel::class.java]
@@ -230,6 +198,7 @@ class ShareActivity : BaseActivity(), SimpleDownloadHost {
         sharedResult = result
         sharedType = type
         val state = ShareUiState(result.url, sharedPreferences.getStringSet("hide_thumbnails", emptySet())!!.contains("home"))
+        state.canReturn = Settings.canDrawOverlays(this)
         shareState = state
         if (shareView == null) {
             val view = ComposeView(this).apply { setContent { GlassTheme { shareState?.let { ShareSheet(it, shareActions) } } } }
@@ -251,7 +220,10 @@ class ShareActivity : BaseActivity(), SimpleDownloadHost {
                         videos.size == 1 -> state.result = videos.first()
                         // a playlist: only the full sheet can choose its videos
                         videos.size > 1 -> openFullDownloadSheet(result, type)
-                        else -> state.failed = true
+                        else -> {
+                            state.offerMusic = PostMusic.postUrl(result.url) != null && PostMusic.canRecord(this@ShareActivity)
+                            state.failed = true
+                        }
                     }
                 }
             }
@@ -270,6 +242,13 @@ class ShareActivity : BaseActivity(), SimpleDownloadHost {
                 )
             }
             finish()
+        },
+        onRecordMusic = {
+            startActivity(Intent(this, PostMusicActivity::class.java).putExtra(PostMusicActivity.EXTRA_POST, PostMusic.postUrl(shareState!!.url)))
+            finish()
+        },
+        onAllowReturn = {
+            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         },
         onMore = { sharedResult?.let { openFullDownloadSheet(shareState?.result ?: it, sharedType) } },
         onDismiss = { finish() },
@@ -303,19 +282,10 @@ class ShareActivity : BaseActivity(), SimpleDownloadHost {
         super.onConfigurationChanged(newConfig)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        if (::wm.isInitialized && ::myView.isInitialized) {
-            try {
-                wm.removeView(myView)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
     override fun onResume() {
         super.onResume()
+        // back from Android's settings
+        shareState?.canReturn = Settings.canDrawOverlays(this)
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
