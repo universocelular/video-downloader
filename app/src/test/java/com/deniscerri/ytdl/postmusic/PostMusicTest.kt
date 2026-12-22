@@ -32,6 +32,7 @@ class PostMusicTest {
         val song = SongStretch(second)
         val samples = ShortArray(20).also { for (i in 7 until 20) it[i] = 5000 }
         assertEquals(6 until 20, song.add(samples, 20))
+        assertEquals(30, song.secondsLeft)
     }
 
     @Test

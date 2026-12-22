@@ -504,6 +504,6 @@ Tu contraseña queda en el sitio: la app solo guarda la sesión.</string>
     <string name="vd_music_no_permission">Sin ese permiso no se puede grabar la música</string>
     <string name="vd_music_allow_return">Salir solo de Instagram al terminar</string>
     <string name="vd_music_download">Descargar video</string>
-    <string name="vd_music_do_not_touch">Grabando: no toques nada por 30 segundos</string>
+    <string name="vd_music_do_not_touch">No toques nada: %1$d s\nSe está grabando la canción para armar tu video</string>
     <string name="vd_music_failed">No se pudo grabar la música</string>
 </resources>

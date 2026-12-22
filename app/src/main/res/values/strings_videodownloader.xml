@@ -426,6 +426,6 @@ Your password stays on the site: the app only keeps the session.</string>
     <string name="vd_music_no_permission">Without that permission the music can’t be recorded</string>
     <string name="vd_music_allow_return">Leave Instagram by itself when done</string>
     <string name="vd_music_download">Download video</string>
-    <string name="vd_music_do_not_touch">Recording: don’t touch anything for 30 seconds</string>
+    <string name="vd_music_do_not_touch">Don’t touch anything: %1$d s\nRecording the song to make your video</string>
     <string name="vd_music_failed">The music could not be recorded</string>
 </resources>

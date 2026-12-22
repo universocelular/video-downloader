@@ -49,7 +49,7 @@ class PostMusicService : Service() {
     private var current: Recording? = null
 
     /** One post being recorded. Sharing another post replaces it: its song must never end up on this post's photo. */
-    private class Recording(val post: String) {
+    private class Recording(val post: String, val banner: RecordingBanner) {
         /** Ends the recording and keeps what is long enough */
         @Volatile var stopped = false
         /** Ends the recording and throws it away */
@@ -75,14 +75,17 @@ class PostMusicService : Service() {
             return START_NOT_STICKY
         }
         val previous = current
-        previous?.replaced = true
+        previous?.let {
+            it.replaced = true
+            it.banner.close()
+        }
         val projection = getSystemService(MediaProjectionManager::class.java)
             .getMediaProjection(intent.getIntExtra(EXTRA_RESULT, 0), permission)
         if (projection == null) {
             if (previous == null) stopSelf()
             return START_NOT_STICKY
         }
-        val recording = Recording(post)
+        val recording = Recording(post, RecordingBanner(this))
         current = recording
         projection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { recording.stopped = true }
@@ -106,6 +109,7 @@ class PostMusicService : Service() {
                 getString(R.string.vd_music_failed)
             }
             withContext(Dispatchers.Main) {
+                recording.banner.close()
                 Toast.makeText(this@PostMusicService, message, Toast.LENGTH_LONG).show()
                 if (current === recording) {
                     if (showApp) showDownloads()
@@ -117,7 +121,10 @@ class PostMusicService : Service() {
     }
 
     override fun onDestroy() {
-        current?.replaced = true
+        current?.let {
+            it.replaced = true
+            it.banner.close()
+        }
         scope.cancel()
         super.onDestroy()
     }
@@ -137,7 +144,7 @@ class PostMusicService : Service() {
         try {
             RandomAccessFile(file, "rw").use { out ->
                 PostMusic.closeWav(out, 0, RATE)
-                val samples = ShortArray(RATE / 5)
+                val samples = ShortArray(RATE * SongStretch.CHANNELS / READS_PER_SECOND)
                 val bytes = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
                 recorder.startRecording()
                 while (song.state == SongStretch.State.Waiting || song.state == SongStretch.State.Recording) {
@@ -147,9 +154,14 @@ class PostMusicService : Service() {
                         song.finish()
                         break
                     }
-                    // Instagram opens the post muted and a single message is easy to miss
-                    if (song.state == SongStretch.State.Waiting && reads++ % READS_PER_REMINDER == READS_BEFORE_REMINDER) {
-                        scope.launch(Dispatchers.Main) { toast(R.string.vd_music_tap_speaker) }
+                    // Instagram opens the post muted; the first two seconds are its screen opening
+                    if (reads++ % READS_PER_SECOND == 0) {
+                        val text = when {
+                            song.state == SongStretch.State.Recording -> getString(R.string.vd_music_do_not_touch, song.secondsLeft)
+                            reads > 2 * READS_PER_SECOND -> getString(R.string.vd_music_tap_speaker)
+                            else -> null
+                        }
+                        if (text != null) scope.launch(Dispatchers.Main) { recording.banner.say(text) }
                     }
                     val read = recorder.read(samples, 0, samples.size)
                     check(read >= 0) { "AudioRecord error $read" }
@@ -164,7 +176,7 @@ class PostMusicService : Service() {
                     if (song.state != before) {
                         if (song.state == SongStretch.State.Recording) {
                             show(R.string.vd_music_recording)
-                            scope.launch(Dispatchers.Main) { toast(R.string.vd_music_do_not_touch) }
+                            reads = 0 // say it at once
                         }
                         if (song.state == SongStretch.State.Waiting) show(R.string.vd_music_waiting)
                     }
@@ -199,14 +211,6 @@ class PostMusicService : Service() {
         )
     }
 
-    private var lastToast: Toast? = null
-
-    /** Main thread only. Each message takes the place of the one before, so they are never late */
-    private fun toast(message: Int) {
-        lastToast?.cancel()
-        lastToast = Toast.makeText(this, message, Toast.LENGTH_LONG).also { it.show() }
-    }
-
     private fun show(message: Int) {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -232,9 +236,7 @@ class PostMusicService : Service() {
         private const val EXTRA_RESULT = "result"
         private const val EXTRA_PERMISSION = "permission"
         private const val RATE = 44100
-        // each read is a fifth of a second: the first reminder comes once Instagram is open, then every 6 seconds
-        private const val READS_BEFORE_REMINDER = 10
-        private const val READS_PER_REMINDER = 30
+        private const val READS_PER_SECOND = 10
 
         fun start(context: Context, post: String, result: Int, permission: Intent): Intent =
             Intent(context, PostMusicService::class.java)

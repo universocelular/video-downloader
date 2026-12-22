@@ -20,6 +20,8 @@ class SongStretch(
         private set
     /** The song reached the limit instead of going quiet */
     val full get() = kept >= maxSeconds * samplesPerSecond
+    /** Seconds until the limit, rounded up */
+    val secondsLeft get() = maxSeconds - kept / samplesPerSecond
     private var waited = 0L
     private var quiet = 0
 
