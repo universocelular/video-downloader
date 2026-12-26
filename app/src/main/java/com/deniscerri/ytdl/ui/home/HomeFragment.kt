@@ -72,7 +72,6 @@ import com.deniscerri.ytdl.util.Extensions.enableFastScroll
 import com.deniscerri.ytdl.util.Extensions.isURL
 import com.deniscerri.ytdl.util.NotificationUtil
 import com.deniscerri.ytdl.util.ThemeUtil
-import com.deniscerri.ytdl.core.RuntimeManager
 import com.deniscerri.ytdl.util.UiUtil
 import com.facebook.shimmer.ShimmerFrameLayout
 import com.google.android.material.appbar.AppBarLayout
@@ -1054,22 +1053,6 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
                 update.release, activity, update.updateUtil, activity,
                 PreferenceManager.getDefaultSharedPreferences(activity), activity.installLauncher
             )
-            is ResultViewModel.AvailableUpdate.Package -> UiUtil.showNewReleaseUpdateDialog(
-                update.release, update.item, activity, activity,
-                activity.findViewById(R.id.frame_layout),
-                activity.findViewById(R.id.bottomNavigationView),
-                activity.installLauncher
-            ) { result ->
-                result.onSuccess {
-                    resultViewModel.dismissUpdate(update)
-                    RuntimeManager.reInit(activity)
-                }.onFailure { f ->
-                    Snackbar.make(activity.findViewById(R.id.frame_layout), f.message ?: "", Snackbar.LENGTH_LONG).apply {
-                        anchorView = activity.findViewById(R.id.bottomNavigationView)
-                        show()
-                    }
-                }
-            }
         }
     }
 

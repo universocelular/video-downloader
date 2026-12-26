@@ -887,32 +887,6 @@ class NotificationUtil(var context: Context) {
         notificationManager.notify(NEW_APP_UPDATE_NOTIFICATION_ID, notificationBuilder.build())
     }
 
-    @SuppressLint("MissingPermission")
-    fun showNewPackageUpdate(packageName: String, version: String) {
-        val notificationBuilder = getBuilder(DOWNLOAD_MISC_CHANNEL_ID)
-
-        val intent = NavDeepLinkBuilder(context)
-            .setGraph(R.navigation.nav_graph)
-            .setDestination(R.id.homeFragment)
-            .createPendingIntent()
-
-        notificationBuilder
-            .setContentTitle(resources.getString(R.string.package_version_ready_to_download, packageName, version))
-            .setSmallIcon(R.drawable.ic_launcher_foreground_large)
-            .setLargeIcon(
-                BitmapFactory.decodeResource(
-                    resources,
-                    R.drawable.ic_launcher_foreground_large
-                )
-            )
-            .setContentIntent(intent)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .clearActions()
-
-        notificationManager.notify(NEW_PACKAGE_UPDATE_NOTIFICATION_ID, notificationBuilder.build())
-    }
-
     private fun isNotificationChannelEnabled(channelId: String?): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!TextUtils.isEmpty(channelId)) {
@@ -944,7 +918,6 @@ class NotificationUtil(var context: Context) {
         const val DOWNLOAD_RUNNING_NOTIFICATION_ID =            90000
         const val DOWNLOAD_TERMINAL_RUNNING_NOTIFICATION_ID =   99000
         const val NEW_APP_UPDATE_NOTIFICATION_ID =              99900
-        const val NEW_PACKAGE_UPDATE_NOTIFICATION_ID =          99990
 
         private const val PROGRESS_MAX = 100
         private const val PROGRESS_CURR = 0

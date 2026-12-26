@@ -26,7 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
 /**
- * Dialog listing the app and package updates found at startup. Picking one hands it to the parent fragment.
+ * Dialog listing the app updates found at startup. Picking one hands it to the parent fragment.
  */
 class UpdatesDialog : DialogFragment() {
 
@@ -105,19 +105,14 @@ class UpdatesDialog : DialogFragment() {
             val item = getItem(position)
             val context = holder.itemView.context
 
-            // tonal indicator per type: primary for the app, tertiary for packages
             val (container, accent) = when (item) {
                 is AvailableUpdate.App -> com.google.android.material.R.attr.colorPrimaryContainer to
                         com.google.android.material.R.attr.colorOnPrimaryContainer
-                is AvailableUpdate.Package -> com.google.android.material.R.attr.colorTertiaryContainer to
-                        com.google.android.material.R.attr.colorOnTertiaryContainer
             }
             holder.indicator.setCardBackgroundColor(MaterialColors.getColor(context, container, 0))
 
             holder.title.text = when (item) {
                 is AvailableUpdate.App -> context.getString(R.string.version_ready_to_download, item.release.tag_name)
-                is AvailableUpdate.Package ->
-                    "${item.item.title} (${item.release.version})"
             }
             holder.card.setOnClickListener { onClick(item) }
             holder.close.setOnClickListener { onClose(item) }
@@ -127,8 +122,6 @@ class UpdatesDialog : DialogFragment() {
             private val DIFF = object : DiffUtil.ItemCallback<AvailableUpdate>() {
                 override fun areItemsTheSame(oldItem: AvailableUpdate, newItem: AvailableUpdate) = when {
                     oldItem is AvailableUpdate.App && newItem is AvailableUpdate.App -> true
-                    oldItem is AvailableUpdate.Package && newItem is AvailableUpdate.Package ->
-                        oldItem.item.title == newItem.item.title
                     else -> false
                 }
                 override fun areContentsTheSame(oldItem: AvailableUpdate, newItem: AvailableUpdate) = oldItem == newItem
